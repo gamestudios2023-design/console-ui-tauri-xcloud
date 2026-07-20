@@ -17,22 +17,6 @@ struct CatalogGame {
     cover: Option<String>,
 }
 
-/// Récupère le catalogue COMPLET des jeux Xbox Cloud Gaming, à jour,
-/// directement depuis xbox.com au moment de l'appel (pas de liste
-/// figée dans le code).
-///
-/// ATTENTION — points de fragilité assumés :
-///  - xbox.com/play est une page React qui charge son catalogue via
-///    des appels internes ; on récupère le HTML brut et on en extrait
-///    les liens de jeux par regex, plutôt que de dépendre d'un rendu
-///    JS complet (pas de moteur JS côté Rust ici).
-///  - Si Microsoft change la structure de la page, cette regex peut
-///    ne plus rien trouver : dans ce cas la commande renvoie une
-///    erreur claire plutôt qu'un plantage silencieux, et le
-///    frontend doit alors garder son catalogue de secours local.
-///  - Les covers ne sont pas extraites ici (nécessiterait un rendu JS
-///    complet) : le frontend affichera un dégradé de secours pour les
-///    jeux sans cover, ou pourra faire un second appel ciblé plus tard.
 #[tauri::command]
 async fn xcloud_fetch_catalog() -> Result<Vec<CatalogGame>, String> {
     let client = reqwest::Client::builder()
@@ -91,13 +75,11 @@ async fn xcloud_fetch_catalog() -> Result<Vec<CatalogGame>, String> {
     Ok(games)
 }
 
-/// Crée (si besoin) et affiche la webview Xbox Cloud Gaming, puis la
-/// navigue vers l'URL du jeu demandé (ou vers la page d'accueil xCloud
-/// si aucun jeu précis n'est fourni).
 #[tauri::command]
 async fn xcloud_open(app: tauri::AppHandle, game_url: Option<String>) -> Result<(), String> {
+    // Tauri v2: get_webview_window instead of get_window
     let window = app
-        .get_window("main")
+        .get_webview_window("main")
         .ok_or_else(|| "fenêtre principale introuvable".to_string())?;
 
     let target_url = game_url.unwrap_or_else(|| XCLOUD_BASE_URL.to_string());
@@ -124,12 +106,10 @@ async fn xcloud_open(app: tauri::AppHandle, game_url: Option<String>) -> Result<
     Ok(())
 }
 
-/// Cache la webview xCloud (sans la détruire, pour garder la session
-/// Microsoft/Game Pass active) et rend la main au dashboard.
 #[tauri::command]
 async fn xcloud_close(app: tauri::AppHandle) -> Result<(), String> {
     let window = app
-        .get_window("main")
+        .get_webview_window("main")
         .ok_or_else(|| "fenêtre principale introuvable".to_string())?;
 
     if let Some(webview) = window.get_webview(XCLOUD_LABEL) {
