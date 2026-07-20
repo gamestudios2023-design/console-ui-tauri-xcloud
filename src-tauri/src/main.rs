@@ -77,10 +77,13 @@ async fn xcloud_fetch_catalog() -> Result<Vec<CatalogGame>, String> {
 
 #[tauri::command]
 async fn xcloud_open(app: tauri::AppHandle, game_url: Option<String>) -> Result<(), String> {
-    // Tauri v2: get_webview_window instead of get_window
-    let window = app
+    // Tauri v2: get_webview_window gives a WebviewWindow; the underlying
+    // Window (which owns add_child / get_webview for child webviews) is
+    // reached via .as_ref::<tauri::Window<_>>()
+    let webview_window = app
         .get_webview_window("main")
         .ok_or_else(|| "fenêtre principale introuvable".to_string())?;
+    let window: &tauri::Window = webview_window.as_ref();
 
     let target_url = game_url.unwrap_or_else(|| XCLOUD_BASE_URL.to_string());
     let url: tauri::Url = target_url.parse().map_err(|e| format!("URL invalide: {e}"))?;
@@ -108,9 +111,10 @@ async fn xcloud_open(app: tauri::AppHandle, game_url: Option<String>) -> Result<
 
 #[tauri::command]
 async fn xcloud_close(app: tauri::AppHandle) -> Result<(), String> {
-    let window = app
+    let webview_window = app
         .get_webview_window("main")
         .ok_or_else(|| "fenêtre principale introuvable".to_string())?;
+    let window: &tauri::Window = webview_window.as_ref();
 
     if let Some(webview) = window.get_webview(XCLOUD_LABEL) {
         let blank: tauri::Url = "about:blank".parse().unwrap();
